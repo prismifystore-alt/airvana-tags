@@ -1,6 +1,11 @@
-'use client'
+import { createClient } from 'next-sanity'
 
-import { useEffect, useRef, useState } from 'react'
+const client = createClient({
+  projectId: process.env.NEXT_PUBLIC_SANITY_PROJECT_ID!,
+  dataset: process.env.NEXT_PUBLIC_SANITY_DATASET!,
+  apiVersion: '2024-01-01',
+  useCdn: true,
+})
 
 const testimonials = [
   { initials:'AK', name:'Arjun Kapoor', detail:'Mumbai · BMW 3 Series', quote:'Midnight Drift smells like a luxury sedan that costs ten times more than mine. My car actually smells like a place I want to be.' },
@@ -8,26 +13,8 @@ const testimonials = [
   { initials:'VN', name:'Varun Nair', detail:'Delhi · Audi A4', quote:"Finally a car fragrance that doesn't scream petrol station. Desert Oud is deep, complex, and lasts weeks." },
 ]
 
-export default function HomePage() {
-  const [scents] = useState([
-    { _id:'1', number:'01', name:'Midnight Drift', notes:'Vetiver, smoked cedar, dark musk', price:1290, tagColorHex:'#1a1918' },
-    { _id:'2', number:'02', name:'Vanilla Noir', notes:'Tonka bean, dark vanilla, amber resin', price:1290, tagColorHex:'#211a15' },
-    { _id:'3', number:'03', name:'Coastal Air', notes:'Sea salt, white cedar, driftwood', price:1290, tagColorHex:'#12181e' },
-    { _id:'4', number:'04', name:'Tokyo Rain', notes:'Petrichor, green tea, hinoki wood', price:1290, tagColorHex:'#16181a' },
-    { _id:'5', number:'05', name:'Desert Oud', notes:'Aged oud, saffron, sandalwood', price:1290, tagColorHex:'#1e1610' },
-  ])
-  const revealRefs = useRef<HTMLDivElement[]>([])
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible') }),
-      { threshold: 0.1 }
-    )
-    revealRefs.current.forEach(el => el && observer.observe(el))
-    return () => observer.disconnect()
-  }, [])
-
-  const r = (i: number) => (el: HTMLDivElement | null) => { if (el) revealRefs.current[i] = el }
+export default async function HomePage() {
+  const scents = await client.fetch(`*[_type == "product"] | order(number asc) {_id, name, number, notes, price, tagColorHex}`)
 
   return (
     <>
@@ -35,12 +22,10 @@ export default function HomePage() {
         *,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
         :root{--black:#0a0a0a;--dark:#1a1918;--silver:#c8c4bc;--ivory:#f5f2ec;--gold:#b8a98a}
         body{background:var(--black);color:var(--ivory);font-family:'Helvetica Neue',Arial,sans-serif;font-weight:300;overflow-x:hidden}
-        .reveal{opacity:0;transform:translateY(30px);transition:opacity .8s,transform .8s}
-        .reveal.visible{opacity:1;transform:none}
-        .float-tag{animation:float 6s ease-in-out infinite}
+        .serif{font-family:Georgia,'Times New Roman',serif}
         @keyframes float{0%,100%{transform:translateY(-50%) rotate(-2deg)}50%{transform:translateY(calc(-50% - 20px)) rotate(1deg)}}
         @keyframes marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-        .serif{font-family:Georgia,'Times New Roman',serif}
+        .float-tag{animation:float 6s ease-in-out infinite}
       `}</style>
 
       <nav style={{position:'fixed',top:0,left:0,right:0,zIndex:100,display:'flex',alignItems:'center',justifyContent:'space-between',padding:'28px 60px',background:'linear-gradient(to bottom,rgba(10,10,10,.9),transparent)'}}>
@@ -104,7 +89,7 @@ export default function HomePage() {
       </div>
 
       <section id="collection" style={{padding:'120px 60px',background:'#111110'}}>
-        <div ref={r(0)} className="reveal" style={{marginBottom:64}}>
+        <div style={{marginBottom:64}}>
           <div style={{fontSize:10,letterSpacing:'0.3em',textTransform:'uppercase',color:'var(--gold)',marginBottom:20,display:'flex',alignItems:'center',gap:16}}>
             <span style={{width:24,height:1,background:'var(--gold)',display:'block'}}/>The Collection
           </div>
@@ -112,12 +97,10 @@ export default function HomePage() {
             Five <em style={{color:'var(--gold)'}}>atmospheres.</em>
           </h2>
         </div>
-        <div style={{display:'grid',gridTemplateColumns:'repeat(5,1fr)',gap:16}}>
-          {scents.map((s,i) => (
-            <div key={s._id} ref={r(i+1)} className="reveal"
-              style={{background:s.tagColorHex,border:'1px solid rgba(200,196,188,.08)',padding:'40px 28px 36px',cursor:'pointer',transition:'all .5s',aspectRatio:'0.65',display:'flex',flexDirection:'column',justifyContent:'flex-end'}}
-              onMouseEnter={e=>{(e.currentTarget as HTMLDivElement).style.transform='translateY(-8px)'}}
-              onMouseLeave={e=>{(e.currentTarget as HTMLDivElement).style.transform='none'}}
+        <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:16}}>
+          {scents.map((s: any) => (
+            <div key={s._id}
+              style={{background:s.tagColorHex||'#1a1918',border:'1px solid rgba(200,196,188,.08)',padding:'40px 28px 36px',cursor:'pointer',transition:'all .5s',aspectRatio:'0.65',display:'flex',flexDirection:'column',justifyContent:'flex-end'}}
             >
               <div style={{fontSize:10,letterSpacing:'0.25em',color:'var(--gold)',textTransform:'uppercase',marginBottom:12}}>{s.number}</div>
               <h3 className="serif" style={{fontSize:22,fontWeight:400,color:'var(--ivory)',lineHeight:1.2,marginBottom:8}}>{s.name}</h3>
@@ -132,7 +115,7 @@ export default function HomePage() {
       </section>
 
       <section style={{padding:'120px 60px',background:'#0a0a0a'}}>
-        <div ref={r(7)} className="reveal" style={{marginBottom:64}}>
+        <div style={{marginBottom:64}}>
           <div style={{fontSize:10,letterSpacing:'0.3em',textTransform:'uppercase',color:'var(--gold)',marginBottom:20,display:'flex',alignItems:'center',gap:16}}>
             <span style={{width:24,height:1,background:'var(--gold)',display:'block'}}/>What People Say
           </div>
